@@ -1,0 +1,54 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+:root{color-scheme:normal}*{box-sizing:border-box;margin:0;padding:0}
+body{background:transparent;color:#fff;font:600 16px "Segoe UI",system-ui,sans-serif;overflow:hidden}
+#box{background:rgba(10,18,32,.66);border:1px solid rgba(255,255,255,.22);border-radius:24px;padding:6px}
+button{width:100%;display:flex;align-items:center;gap:12px;background:transparent;border:1px solid transparent;border-radius:18px;color:#fff;font:inherit;padding:0 16px;height:48px;cursor:pointer;text-align:left;transition:background .25s,transform .25s,border-color .25s}
+button:hover{background:rgba(255,255,255,.12)}button:focus-visible{outline:2px solid #fff;outline-offset:-3px}
+button svg{width:24px;height:24px;flex:none}
+#head{height:56px}#head small{display:block;font-size:11px;font-weight:400;opacity:.75}
+.arrow{margin-left:auto;width:9px;height:9px;border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg);transition:transform .3s}
+.open .arrow{transform:rotate(225deg)}
+#list{max-height:0;opacity:0;overflow:hidden;visibility:hidden;transition:max-height .3s ease,opacity .25s,visibility .3s}
+.open #list{max-height:170px;opacity:1;visibility:visible}
+#list button{margin-top:4px}#list button:hover{transform:translateX(4px)}
+#list button[aria-selected=true]{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.3)}
+#list button[aria-selected=true]:after{content:"✓";margin-left:auto}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<div id="box"><button id="head" aria-haspopup="listbox" aria-expanded="false"></button><div id="list" role="listbox"></div></div>
+<script>
+const box = document.getElementById("box"), head = document.getElementById("head"), list = document.getElementById("list");
+const send = (type, data) => parent.postMessage({isStreamlitMessage: true, type, ...data}, "*");
+const CLOSED = 70, OPEN = 228;
+let timer;
+function toggle(open) {
+  clearTimeout(timer);
+  box.classList.toggle("open", open);
+  head.setAttribute("aria-expanded", open);
+  if (open) send("streamlit:setFrameHeight", {height: OPEN});
+  else timer = setTimeout(() => send("streamlit:setFrameHeight", {height: CLOSED}), 300);
+}
+function draw({names, icons, index}) {
+  head.innerHTML = icons[index] + "<span><small>Today’s weather</small>" + names[index] + '</span><i class="arrow"></i>';
+  list.innerHTML = "";
+  names.forEach((name, i) => {
+    const b = document.createElement("button");
+    b.role = "option";
+    b.setAttribute("aria-selected", i === index);
+    b.innerHTML = icons[i] + name;
+    b.onclick = () => {
+      toggle(false);
+      draw({names, icons, index: i});
+      setTimeout(() => send("streamlit:setComponentValue", {value: {i, n: Date.now()}, dataType: "json"}), 300);
+    };
+    list.appendChild(b);
+  });
+}
+head.onclick = () => toggle(!box.classList.contains("open"));
+document.onkeydown = e => { if (e.key === "Escape") { toggle(false); head.focus(); } };
+window.onblur = () => toggle(false);
+window.onmessage = e => { if (e.data.type === "streamlit:render") draw(e.data.args); };
+send("streamlit:componentReady", {apiVersion: 1});
+send("streamlit:setFrameHeight", {height: CLOSED});
+</script></body></html>
